@@ -1,0 +1,22 @@
+# 运行时数据与依赖，不入库
+data/
+vendor/
+wheels/
+.wheels/
+.tmp/
+.pip-cache/
+cookies.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# 测试产物
+tests/.data/
+tests/.sample/
+
+# 系统
+.DS_Store
+Thumbs.db

@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#FAF8F3" />
+<meta name="description" content="秒取 MIAOQU：粘贴链接，取走全网视频。支持 B站、抖音、YouTube、小红书等 1000+ 站点，4K 原画、批量下载、手机可用。" />
+<title>秒取 MIAOQU · 一个链接，取走全网视频</title>
+<link rel="stylesheet" href="/static/styles.css?v=1.2.0" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E0F13'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23C6F24E'/%3E%3C/svg%3E" />
+</head>
+<body>
+
+<!-- ============ 顶部导航 ============ -->
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="秒取首页">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 5.5 18.5 12 8 18.5z" fill="currentColor"/></svg>
+      </span>
+      <span class="brand-text">秒取<span class="brand-en">MIAOQU</span></span>
+    </a>
+    <nav class="nav-links" aria-label="主导航">
+      <a href="#workspace">工作台</a>
+      <a href="#abilities">能力</a>
+      <a href="#pro">价格</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <div class="nav-right">
+      <span class="quota-pill" id="quotaPill" title="今日免费次数">
+        <span class="dot"></span><span id="quotaText">每天免费 3 次</span>
+      </span>
+      <button class="btn btn-gold btn-sm" id="proBtn">解锁 Pro</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-no">01</span> 粘贴 · 解析 · 拿走</p>
+      <h1 class="display">一个链接，<br /><span class="mark">取走</span>全网视频。</h1>
+      <p class="lede">
+        复制链接，剩下的交给我们。B 站、抖音、YouTube、小红书等
+        <strong>1000+</strong> 站点，4K 原画、无水印、可批量，手机也能用。
+      </p>
+
+      <form class="grabber" id="grabber" autocomplete="off">
+        <div class="grabber-body">
+          <textarea id="urlInput" rows="2" spellcheck="false"
+            placeholder="粘贴视频链接，支持一次粘贴多条（换行分隔）"></textarea>
+          <div class="grabber-side">
+            <button type="submit" class="btn btn-primary" id="parseBtn">
+              <span class="btn-label">解析链接</span>
+              <svg class="btn-arrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="grabber-foot">
+          <div class="grabber-hint">
+            <span id="grabHint">单条免费 · Pro 支持一次 10 条</span>
+          </div>
+          <div class="grabber-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></div>
+        </div>
+      </form>
+
+      <ul class="trust">
+        <li><span class="tick">✓</span> 无需安装</li>
+        <li><span class="tick">✓</span> 不登录也能用</li>
+        <li><span class="tick">✓</span> 手机端可用</li>
+      </ul>
+
+      <p class="hero-micro" id="heroMicro">今天还可免费下载 <b>3</b> 个视频 · 不用注册</p>
+    </div>
+
+    <!-- 右侧漂浮演示卡 -->
+    <aside class="hero-art" aria-hidden="true">
+      <div class="float-card card-back">
+        <div class="mini-num">1,284</div>
+        <div class="mini-label">已保存视频</div>
+      </div>
+      <div class="float-card card-main">
+        <div class="fc-head">
+          <span class="fc-status"><span class="live-dot"></span>解析完成</span>
+          <span class="fc-mono">#B-2841</span>
+        </div>
+        <div class="fc-thumb">
+          <span class="fc-play"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 6l9 6-9 6z" fill="currentColor"/></svg></span>
+          <span class="fc-duration">12:48</span>
+        </div>
+        <h3 class="fc-title">深海摄影的 12 个布光技巧</h3>
+        <p class="fc-meta">B站 · 46.2 万播放</p>
+        <div class="fc-qualities">
+          <span class="q-chip">4K</span>
+          <span class="q-chip">1080P</span>
+          <span class="q-chip">720P</span>
+          <span class="q-chip ghost">仅音频</span>
+        </div>
+        <div class="fc-progress">
+          <div class="fc-progress-top"><span>下载中</span><span class="fc-mono">64%</span></div>
+          <div class="barcode"><i style="--p:64%"></i></div>
+          <div class="fc-progress-bot"><span>3.2 MB/s</span><span>剩余 12s</span></div>
+        </div>
+      </div>
+      <div class="float-card card-tag">
+        <span class="tag-glyph">4K</span>
+        <div>
+          <div class="mini-label strong">原画无损</div>
+          <div class="mini-label">音视频自动合并</div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ============ 工作台 ============ -->
+  <section class="workspace" id="workspace" aria-live="polite">
+    <div class="workspace-head">
+      <p class="eyebrow"><span class="eyebrow-no">02</span> 工作台</p>
+      <h2 class="section-title">解析结果与下载队列</h2>
+    </div>
+
+    <div class="workspace-grid">
+      <!-- 左：解析结果 -->
+      <div class="panel result-panel" id="resultPanel">
+        <div class="empty-state" id="resultEmpty">
+          <div class="empty-glyph">
+            <svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="10" width="36" height="26" rx="4"/><path d="M20 19l10 5-10 5z" stroke-linejoin="round"/><path d="M6 30h36"/></svg>
+          </div>
+          <h3>还没有解析结果</h3>
+          <p>把视频链接粘到上面的输入框，点「解析链接」。</p>
+          <div class="empty-chips">
+            <button class="chip" data-sample="https://www.bilibili.com/video/BV1GJ411x7h7">试试 B 站示例</button>
+            <button class="chip" data-sample="https://www.douyin.com/video/6961737553342991651">试试抖音示例 · 免 Cookie</button>
+          </div>
+        </div>
+
+        <div class="result" id="resultContent" hidden>
+          <div class="result-head">
+            <div class="result-thumb" id="rThumb"><span class="r-play"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 6l9 6-9 6z" fill="currentColor"/></svg></span></div>
+            <div class="result-meta">
+              <span class="badge" id="rExtractor">BILIBILI</span>
+              <h3 id="rTitle">标题</h3>
+              <p class="result-sub"><span id="rUploader">UP 主</span><span class="sep">·</span><span id="rDuration">00:00</span><span class="sep">·</span><span id="rSize">—</span></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <span class="field-label">选择清晰度</span>
+              <span class="field-note" id="qualityNote"></span>
+            </div>
+            <div class="quality-list" id="qualityList"></div>
+          </div>
+
+          <div class="result-actions">
+            <button class="btn btn-primary btn-lg" id="downloadBtn">
+              <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3v9m0 0l-3.5-3.5M10 12l3.5-3.5M4 16h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              开始下载
+            </button>
+            <div class="result-actions-note" id="remainNote"></div>
+          </div>
+
+          <div class="insight" id="insightBox">
+            <div class="insight-head">
+              <span class="insight-title"><span class="glyph">✦</span> 视频摘要</span>
+              <span class="pro-tag">PRO</span>
+            </div>
+            <p class="insight-empty" id="insightEmpty">长视频先看要点，省一半时间。需要 Pro 权益。</p>
+            <div class="insight-body" id="insightBody" hidden></div>
+            <button class="btn btn-ghost btn-sm" id="summaryBtn">
+              <span>生成摘要</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：队列 -->
+      <aside class="panel queue-panel">
+        <div class="queue-head">
+          <h3>下载队列</h3>
+          <span class="queue-count" id="queueCount">0</span>
+        </div>
+        <div class="queue-list" id="queueList">
+          <p class="queue-empty">队列是空的。解析一个链接，任务会出现在这里。</p>
+        </div>
+        <div class="queue-foot">
+          <span class="hint-line"><span class="live-dot"></span> 任务在服务端下载，关掉页面也不会中断</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 胶片墙 ============ -->
+  <section class="filmstrip" aria-label="支持的平台">
+    <div class="filmstrip-head">
+      <span class="eyebrow"><span class="eyebrow-no">03</span> 覆盖</span>
+      <p>1000+ 站点，靠的不是爬虫，是 yt-dlp 十几万 star 的社区维护</p>
+    </div>
+    <div class="film" role="presentation">
+      <div class="film-track">
+        <span>B 站</span><i>✦</i><span>抖音</span><i>✦</i><span>YouTube</span><i>✦</i><span>小红书</span><i>✦</i>
+        <span>快手</span><i>✦</i><span>微博</span><i>✦</i><span>X</span><i>✦</i><span>TikTok</span><i>✦</i>
+        <span>Instagram</span><i>✦</i><span>Vimeo</span><i>✦</i><span>西瓜视频</span><i>✦</i><span>知乎</span><i>✦</i>
+        <span>B 站</span><i>✦</i><span>抖音</span><i>✦</i><span>YouTube</span><i>✦</i><span>小红书</span><i>✦</i>
+        <span>快手</span><i>✦</i><span>微博</span><i>✦</i><span>X</span><i>✦</i><span>TikTok</span><i>✦</i>
+        <span>Instagram</span><i>✦</i><span>Vimeo</span><i>✦</i><span>西瓜视频</span><i>✦</i><span>知乎</span><i>✦</i>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 三步 ============ -->
+  <section class="steps">
+    <p class="eyebrow"><span class="eyebrow-no">04</span> 怎么用</p>
+    <h2 class="section-title">三步，不到十秒。</h2>
+    <div class="steps-grid">
+      <article class="step">
+        <span class="step-no">01</span>
+        <h3>粘贴链接</h3>
+        <p>单条或批量都行，自动识别平台。链接带了分享文字也能认出来。</p>
+      </article>
+      <article class="step">
+        <span class="step-no">02</span>
+        <h3>挑清晰度</h3>
+        <p>从 360P 到 4K，含 HDR 与仅音频。要哪个点哪个，不用记参数。</p>
+      </article>
+      <article class="step">
+        <span class="step-no">03</span>
+        <h3>拿走文件</h3>
+        <p>服务端下载，进度实时可见。手机浏览器一样能存到本地。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 能力 ============ -->
+  <section class="abilities" id="abilities">
+    <p class="eyebrow"><span class="eyebrow-no">05</span> 能力</p>
+    <h2 class="section-title">比「右键另存为」多出来的东西</h2>
+    <div class="abilities-grid">
+      <article class="ability accent">
+        <span class="ability-glyph">4K</span>
+        <h3>原画不将就</h3>
+        <p>视频流和音频流分开抓，再用 ffmpeg 无损合并。1080P 只是起步，4K / HDR 也能拿。</p>
+      </article>
+      <article class="ability">
+        <span class="ability-glyph">×10</span>
+        <h3>批量排队</h3>
+        <p>一次 10 条，后台并发下载，页面关掉也不中断。</p>
+      </article>
+      <article class="ability">
+        <span class="ability-glyph">CC</span>
+        <h3>字幕提取</h3>
+        <p>手动字幕、自动字幕都能导出，SRT / VTT 任选。</p>
+      </article>
+      <article class="ability">
+        <span class="ability-glyph">AI</span>
+        <h3>AI 摘要</h3>
+        <p>长视频先看要点。没配模型 Key 时用本地算法，不糊弄。</p>
+      </article>
+      <article class="ability">
+        <span class="ability-glyph">MB</span>
+        <h3>手机可用</h3>
+        <p>响应式页面，扫码就开。iOS 存进「文件」，安卓存进「下载」。</p>
+      </article>
+      <article class="ability">
+        <span class="ability-glyph">0</span>
+        <h3>零安装</h3>
+        <p>不用插件、不用客户端。本机跑一个 Python 进程就够了。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 值不值 ============ -->
+  <section class="value" id="value">
+    <p class="eyebrow"><span class="eyebrow-no">06</span> 值不值</p>
+    <h2 class="section-title">同一个链接，两种体验。</h2>
+    <p class="section-lede">左边是你现在凑合用的办法，右边是升级之后。差别不在功能列表里，在你花掉的那点时间上。</p>
+
+    <div class="value-grid">
+      <article class="value-card before">
+        <header><span class="vtag">现在</span><h3>不升级，也能用</h3></header>
+        <ul>
+          <li><span class="vx">✕</span>一条一条点，下完还得盯着</li>
+          <li><span class="vx">✕</span>最高 1080P，4K 的源看不到</li>
+          <li><span class="vx">✕</span>每天 3 次，用完等明天</li>
+          <li><span class="vx">✕</span>视频讲了什么，得自己从头看完</li>
+        </ul>
+      </article>
+
+      <article class="value-card after">
+        <header><span class="vtag gold">升级后</span><h3>Pro · 一次到位</h3></header>
+        <ul>
+          <li><span class="vy">✓</span>一次 10 条，后台排队，关了页面也在跑</li>
+          <li><span class="vy">✓</span>4K / HDR 原画，音视频无损合并</li>
+          <li><span class="vy">✓</span>不限次数，想存多少存多少</li>
+          <li><span class="vy">✓</span>AI 摘要 + 字幕翻译，先看要点再决定要不要存</li>
+        </ul>
+        <div class="value-cta">
+          <button class="btn btn-gold btn-block" data-upgrade="value">¥19/月 · 解锁全部</button>
+          <span class="value-note">≈ 一杯奶茶，换 30 天不用再找下载工具</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 价格 ============ -->
+  <section class="pricing" id="pro">
+    <p class="eyebrow"><span class="eyebrow-no">07</span> 价格</p>
+    <h2 class="section-title">一杯奶茶的钱，换一整年不用折腾。</h2>
+    <p class="section-lede">不搞首月 1 元、不搞自动续费陷阱。这是演示项目，价格只用来把付费逻辑跑通。</p>
+
+    <div class="price-grid">
+      <article class="price-card">
+        <header><h3>免费</h3><p>偶尔存两条</p></header>
+        <div class="price"><span class="cur">¥</span><span class="num">0</span><span class="per">/ 永久</span></div>
+        <ul>
+          <li>每天 3 次下载</li>
+          <li>最高 1080P</li>
+          <li>单个视频 ≤ 15 分钟</li>
+          <li>仅音频导出（MP3）</li>
+          <li>字幕提取</li>
+        </ul>
+        <button class="btn btn-ghost btn-block" disabled>当前方案</button>
+      </article>
+
+      <article class="price-card featured">
+        <span class="price-badge">最划算</span>
+        <header><h3>Pro 月付</h3><p>创作者与学习者</p></header>
+        <div class="price"><span class="cur">¥</span><span class="num">19</span><span class="per">/ 月</span></div>
+        <ul>
+          <li>不限次数下载</li>
+          <li>4K / HDR 原画</li>
+          <li>批量 10 条 / 次</li>
+          <li>AI 视频摘要 + 字幕翻译</li>
+          <li>优先队列</li>
+        </ul>
+        <button class="btn btn-gold btn-block" data-upgrade="month">解锁 Pro</button>
+      </article>
+
+      <article class="price-card">
+        <header><h3>Pro 年付</h3><p>长期囤资料</p></header>
+        <div class="price"><span class="cur">¥</span><span class="num">99</span><span class="per">/ 年</span></div>
+        <ul>
+          <li>月付的全部权益</li>
+          <li>折合 ¥8.25 / 月</li>
+          <li>比月付省 57%</li>
+          <li>一次买断 12 个月</li>
+          <li>本地令牌，可离线校验</li>
+        </ul>
+        <button class="btn btn-ink btn-block" data-upgrade="year">解锁年付</button>
+      </article>
+    </div>
+    <p class="price-anchor">年付 ¥99 ＝ 每月 <b>¥8.25</b> ＝ 一天不到 <b>3 毛</b>，比月付省 57%。</p>
+    <p class="price-note">演示项目，不接入真实支付。输入兑换码 <code>MIAO-PRO-2026</code> 即可体验 Pro 全部权益。</p>
+  </section>
+
+  <!-- ============ FAQ ============ -->
+  <section class="faq" id="faq">
+    <p class="eyebrow"><span class="eyebrow-no">08</span> 常见问题</p>
+    <h2 class="section-title">你大概会问这些</h2>
+    <div class="faq-list">
+      <details>
+        <summary>为什么要付费？不是开源的吗？</summary>
+        <p>yt-dlp 是开源免费的，这个网页也是。收费买的不是"下载能力"，而是我们额外承担的三件事：服务器带宽、高清合并与转码的算力、以及 AI 摘要和字幕翻译的模型调用费。你完全可以自己装 yt-dlp 命令行——不花钱，但要花时间。Pro 就是把这个时间买回来。</p>
+      </details>
+      <details>
+        <summary>我不升级，是不是就废了？</summary>
+        <p>不是。免费版每天 3 次、最高 1080P、单个视频 15 分钟以内，足够偶尔存两条的人用。只有当你开始批量、要 4K、要看摘要的时候，Pro 才划算。</p>
+      </details>
+      <details>
+        <summary>抖音为什么不用给 Cookie？</summary>
+        <p>抖音的网页接口加了签名校验，纯程序请求会被直接拒。所以服务端会替你在本机开一个<b>干净的临时浏览器</b>（不读你的登录态、不复用你的账号），像普通访客一样打开一次页面，把页面自己拿到的视频地址截下来。你不需要粘贴任何 Cookie，也不会动到你的抖音账号。</p>
+      </details>
+      <details>
+        <summary>为什么有的链接解析失败？</summary>
+        <p>常见三种：一是站点本身关闭了公开访问；二是需要登录态，把浏览器里的 Cookie 导出成 <code>cookies.txt</code> 放到项目根目录即可；三是平台临时风控，等几分钟重试。</p>
+      </details>
+      <details>
+        <summary>为什么下载不到 1080P / 4K？</summary>
+        <p>高清流通常要求登录（比如 B 站大会员）。没有 Cookie 时平台只给低清晰度，这不是工具的限制。放进 Cookie 后，4K 就会出现在清晰度列表里。</p>
+      </details>
+      <details>
+        <summary>下载下来的视频能商用吗？</summary>
+        <p>不建议，也不授权。版权归原作者，本工具只做「把公开页面上的文件拿到本地」，供个人学习、备份、离线观看。二次上传、搬运、商用请自己承担法律与平台责任。</p>
+      </details>
+      <details>
+        <summary>用这个会封号吗？</summary>
+        <p>本项目不携带任何账号，也不需要你登录。如果你主动放入了 Cookie，高频请求确实可能触发平台风控。建议低频使用、别批量刷同一个博主。</p>
+      </details>
+      <details>
+        <summary>手机上怎么用？</summary>
+        <p>电脑上启动服务后，用手机扫页脚的二维码（同一 Wi-Fi）。iOS 在 Safari 里点下载，文件会存进「文件」App；安卓会进「下载」目录。</p>
+      </details>
+      <details>
+        <summary>我自己怎么部署？</summary>
+        <p>一个 Python 进程：<code>python -m uvicorn app.main:app --port 8000</code>。没有数据库、没有构建步骤，也不需要 Node。详细说明看 README。</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ 合规 ============ -->
+  <section class="legal">
+    <div class="legal-mark">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+    </div>
+    <div>
+      <h3>请尊重版权，仅限个人学习研究</h3>
+      <p>
+        秒取不托管、不缓存、不二次分发任何视频内容，所有文件都由你本机的进程从源站直接获取。
+        请只下载你有权访问的内容，不要用于搬运、商用或绕过付费。因使用方式产生的责任由使用者承担。
+      </p>
+    </div>
+  </section>
+</main>
+
+<!-- ============ 页脚 ============ -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark small"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 5.5 18.5 12 8 18.5z" fill="currentColor"/></svg></span>
+      <div>
+        <div class="footer-name">秒取 MIAOQU</div>
+        <div class="footer-sub">一个链接，取走全网视频</div>
+      </div>
+    </div>
+    <div class="footer-links">
+      <a href="#workspace">工作台</a>
+      <a href="#abilities">能力</a>
+      <a href="#pro">价格</a>
+      <a href="#faq">常见问题</a>
+    </div>
+    <div class="footer-qr">
+      <div class="qr-box" id="qrBox" title="手机扫码打开"></div>
+      <div class="qr-text">
+        <strong>手机扫码打开</strong>
+        <span>需与电脑在同一 Wi-Fi</span>
+      </div>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <span>构建于 yt-dlp · FastAPI · 零数据库</span>
+    <span id="healthLine">服务状态检测中…</span>
+    <span>© 2026 MIAOQU · 仅供学习</span>
+  </div>
+</footer>
+
+<!-- ============ 兑换弹窗 ============ -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" data-close aria-label="关闭">✕</button>
+    <p class="eyebrow"><span class="eyebrow-no">PRO</span> 解锁</p>
+    <h2 id="modalTitle">解锁 Pro 全部权益</h2>
+    <p class="modal-lede">
+      这是一个演示项目，不接真实支付渠道。输入演示兑换码即可拿到一枚本地 Pro 令牌（30 天）。
+    </p>
+    <div class="redeem-row">
+      <input id="redeemInput" type="text" placeholder="输入兑换码" autocomplete="off" spellcheck="false" />
+      <button class="btn btn-gold" id="redeemBtn">兑换</button>
+    </div>
+    <p class="modal-hint">演示兑换码：<code id="demoCode">MIAO-PRO-2026</code></p>
+    <ul class="modal-perks">
+      <li>4K / HDR 原画</li><li>批量 10 条</li><li>AI 摘要与字幕翻译</li><li>不限次数</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ============ 移动端底部条 ============ -->
+<div class="mobile-bar" id="mobileBar">
+  <button class="mobile-cta" id="mobileCta">
+    <svg viewBox="0 0 20 20" width="16" height="16"><path d="M6 4v12M6 16l-3-3M6 16l3-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    粘贴链接，开始解析
+  </button>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script src="/static/app.js?v=1.2.0" defer></script>
+</body>
+</html>
