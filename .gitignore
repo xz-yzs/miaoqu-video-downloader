@@ -6,6 +6,7 @@ wheels/
 .tmp/
 .pip-cache/
 cookies.txt
+.tools/
 
 # Python
 __pycache__/
