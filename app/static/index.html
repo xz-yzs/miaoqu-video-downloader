@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF8F3" />
 <meta name="description" content="秒取 MIAOQU：粘贴链接，取走全网视频。支持 B站、抖音、YouTube、小红书等 1000+ 站点，4K 原画、批量下载、手机可用。" />
 <title>秒取 MIAOQU · 一个链接，取走全网视频</title>
-<link rel="stylesheet" href="/static/styles.css?v=1.2.0" />
+<link rel="stylesheet" href="/static/styles.css?v=1.4.0" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E0F13'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23C6F24E'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -37,91 +37,45 @@
 
 <main id="top">
 
-  <!-- ============ HERO ============ -->
-  <section class="hero">
-    <div class="hero-copy">
-      <p class="eyebrow"><span class="eyebrow-no">01</span> 粘贴 · 解析 · 拿走</p>
-      <h1 class="display">一个链接，<br /><span class="mark">取走</span>全网视频。</h1>
-      <p class="lede">
-        复制链接，剩下的交给我们。B 站、抖音、YouTube、小红书等
-        <strong>1000+</strong> 站点，4K 原画、无水印、可批量，手机也能用。
-      </p>
-
-      <form class="grabber" id="grabber" autocomplete="off">
-        <div class="grabber-body">
-          <textarea id="urlInput" rows="2" spellcheck="false"
-            placeholder="粘贴视频链接，支持一次粘贴多条（换行分隔）"></textarea>
-          <div class="grabber-side">
-            <button type="submit" class="btn btn-primary" id="parseBtn">
-              <span class="btn-label">解析链接</span>
-              <svg class="btn-arrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-          </div>
-        </div>
-        <div class="grabber-foot">
-          <div class="grabber-hint">
-            <span id="grabHint">单条免费 · Pro 支持一次 10 条</span>
-          </div>
-          <div class="grabber-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></div>
-        </div>
-      </form>
-
+  <!-- ============ 抬头 ============ -->
+  <section class="intro">
+    <p class="eyebrow"><span class="eyebrow-no">01</span> 粘贴 · 解析 · 拿走</p>
+    <h1 class="display">一个链接，<span class="nowrap"><span class="mark">取走</span>全网视频。</span></h1>
+    <p class="lede">
+      B 站、抖音、YouTube、小红书等 <strong>1000+</strong> 站点，4K 原画、无水印、可批量，手机也能用。
+    </p>
+    <div class="intro-meta">
       <ul class="trust">
         <li><span class="tick">✓</span> 无需安装</li>
         <li><span class="tick">✓</span> 不登录也能用</li>
         <li><span class="tick">✓</span> 手机端可用</li>
       </ul>
-
       <p class="hero-micro" id="heroMicro">今天还可免费下载 <b>3</b> 个视频 · 不用注册</p>
     </div>
-
-    <!-- 右侧漂浮演示卡 -->
-    <aside class="hero-art" aria-hidden="true">
-      <div class="float-card card-back">
-        <div class="mini-num">1,284</div>
-        <div class="mini-label">已保存视频</div>
-      </div>
-      <div class="float-card card-main">
-        <div class="fc-head">
-          <span class="fc-status"><span class="live-dot"></span>解析完成</span>
-          <span class="fc-mono">#B-2841</span>
-        </div>
-        <div class="fc-thumb">
-          <span class="fc-play"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 6l9 6-9 6z" fill="currentColor"/></svg></span>
-          <span class="fc-duration">12:48</span>
-        </div>
-        <h3 class="fc-title">深海摄影的 12 个布光技巧</h3>
-        <p class="fc-meta">B站 · 46.2 万播放</p>
-        <div class="fc-qualities">
-          <span class="q-chip">4K</span>
-          <span class="q-chip">1080P</span>
-          <span class="q-chip">720P</span>
-          <span class="q-chip ghost">仅音频</span>
-        </div>
-        <div class="fc-progress">
-          <div class="fc-progress-top"><span>下载中</span><span class="fc-mono">64%</span></div>
-          <div class="barcode"><i style="--p:64%"></i></div>
-          <div class="fc-progress-bot"><span>3.2 MB/s</span><span>剩余 12s</span></div>
-        </div>
-      </div>
-      <div class="float-card card-tag">
-        <span class="tag-glyph">4K</span>
-        <div>
-          <div class="mini-label strong">原画无损</div>
-          <div class="mini-label">音视频自动合并</div>
-        </div>
-      </div>
-    </aside>
   </section>
 
-  <!-- ============ 工作台 ============ -->
-  <section class="workspace" id="workspace" aria-live="polite">
-    <div class="workspace-head">
-      <p class="eyebrow"><span class="eyebrow-no">02</span> 工作台</p>
-      <h2 class="section-title">解析结果与下载队列</h2>
-    </div>
+  <!-- ============ 工作台：输入框 + 解析结果 + 下载队列（同一屏） ============ -->
+  <section class="workbench" id="workspace" aria-live="polite">
+    <form class="grabber" id="grabber" autocomplete="off">
+      <div class="grabber-body">
+        <textarea id="urlInput" rows="1" spellcheck="false"
+          placeholder="粘贴视频链接，支持一次粘贴多条（换行分隔）"></textarea>
+        <div class="grabber-side">
+          <button type="submit" class="btn btn-primary" id="parseBtn">
+            <span class="btn-label">解析链接</span>
+            <svg class="btn-arrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="grabber-foot">
+        <div class="grabber-hint">
+          <span id="grabHint">单条免费 · Pro 支持一次 10 条</span>
+        </div>
+        <div class="grabber-shortcut"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></div>
+      </div>
+    </form>
 
-    <div class="workspace-grid">
+    <div class="wb-grid">
       <!-- 左：解析结果 -->
       <div class="panel result-panel" id="resultPanel">
         <div class="empty-state" id="resultEmpty">
@@ -195,7 +149,7 @@
   <!-- ============ 胶片墙 ============ -->
   <section class="filmstrip" aria-label="支持的平台">
     <div class="filmstrip-head">
-      <span class="eyebrow"><span class="eyebrow-no">03</span> 覆盖</span>
+      <span class="eyebrow"><span class="eyebrow-no">02</span> 覆盖</span>
       <p>1000+ 站点，靠的不是爬虫，是 yt-dlp 十几万 star 的社区维护</p>
     </div>
     <div class="film" role="presentation">
@@ -212,7 +166,7 @@
 
   <!-- ============ 三步 ============ -->
   <section class="steps">
-    <p class="eyebrow"><span class="eyebrow-no">04</span> 怎么用</p>
+    <p class="eyebrow"><span class="eyebrow-no">03</span> 怎么用</p>
     <h2 class="section-title">三步，不到十秒。</h2>
     <div class="steps-grid">
       <article class="step">
@@ -235,7 +189,7 @@
 
   <!-- ============ 能力 ============ -->
   <section class="abilities" id="abilities">
-    <p class="eyebrow"><span class="eyebrow-no">05</span> 能力</p>
+    <p class="eyebrow"><span class="eyebrow-no">04</span> 能力</p>
     <h2 class="section-title">比「右键另存为」多出来的东西</h2>
     <div class="abilities-grid">
       <article class="ability accent">
@@ -273,7 +227,7 @@
 
   <!-- ============ 值不值 ============ -->
   <section class="value" id="value">
-    <p class="eyebrow"><span class="eyebrow-no">06</span> 值不值</p>
+    <p class="eyebrow"><span class="eyebrow-no">05</span> 值不值</p>
     <h2 class="section-title">同一个链接，两种体验。</h2>
     <p class="section-lede">左边是你现在凑合用的办法，右边是升级之后。差别不在功能列表里，在你花掉的那点时间上。</p>
 
@@ -306,7 +260,7 @@
 
   <!-- ============ 价格 ============ -->
   <section class="pricing" id="pro">
-    <p class="eyebrow"><span class="eyebrow-no">07</span> 价格</p>
+    <p class="eyebrow"><span class="eyebrow-no">06</span> 价格</p>
     <h2 class="section-title">一杯奶茶的钱，换一整年不用折腾。</h2>
     <p class="section-lede">不搞首月 1 元、不搞自动续费陷阱。这是演示项目，价格只用来把付费逻辑跑通。</p>
 
@@ -357,7 +311,7 @@
 
   <!-- ============ FAQ ============ -->
   <section class="faq" id="faq">
-    <p class="eyebrow"><span class="eyebrow-no">08</span> 常见问题</p>
+    <p class="eyebrow"><span class="eyebrow-no">07</span> 常见问题</p>
     <h2 class="section-title">你大概会问这些</h2>
     <div class="faq-list">
       <details>
@@ -476,6 +430,6 @@
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
-<script src="/static/app.js?v=1.2.0" defer></script>
+<script src="/static/app.js?v=1.4.0" defer></script>
 </body>
 </html>

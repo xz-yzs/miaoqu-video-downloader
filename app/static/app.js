@@ -182,7 +182,14 @@
       renderResult(info);
       $('#resultEmpty').hidden = true;
       $('#resultContent').hidden = false;
-      $('#workspace').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // 输入框和结果框在同一屏；只有结果没露出来时才滚动
+      const rp = $('#resultPanel');
+      if (rp) {
+        const rect = rp.getBoundingClientRect();
+        if (rect.top > window.innerHeight - 40) {
+          rp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
       refreshQuota();
     } catch (e) {
       if (e.status === 402) openModal();
