@@ -6,11 +6,12 @@ cd /d "%~dp0"
 where python >nul 2>nul
 if errorlevel 1 (
   echo [x] 没找到 python，请先安装 Python 3.10+ 并勾选 Add to PATH
+  echo [x] 或者去 Release 页下载免安装版本
   pause
   exit /b 1
 )
 
-REM 依赖优先用项目内 vendor 目录，其次用全局已安装的包
+REM 依赖优先用项目内的 vendor\ 目录，其次用全局已安装的包
 if exist "%~dp0vendor" set "PYTHONPATH=%~dp0vendor;%PYTHONPATH%"
 
 set "HOST=127.0.0.1"

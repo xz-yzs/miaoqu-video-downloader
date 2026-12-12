@@ -6,7 +6,7 @@ cd /d "%~dp0"
 echo.
 echo   秒取 MIAOQU  ·  安装依赖
 echo   ------------------------------------------------
-echo   方式一：pip 正常安装（推荐，已有 Python 环境）
+echo   方式一：pip 正常安装（推荐，已有 Python 环境时最省事）
 echo   方式二：直接从 PyPI 下载 wheel 解压到 vendor\（pip 不可用时）
 echo.
 

@@ -18,6 +18,10 @@ __pycache__/
 tests/.data/
 tests/.sample/
 
+# 个人文档：简历与面试准备，只留在本地，不进公开仓库
+docs/简历项目经历草稿-秒取MIAOQU.md
+docs/面试问题与知识点手册.md
+
 # 系统
 .DS_Store
 Thumbs.db

@@ -31,6 +31,16 @@ SAMPLE_DIR = ROOT / "tests" / ".sample"
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "vendor"))
 
+# Windows cmd 默认是 GBK 代码页，控制台里的中文/符号会抛 UnicodeEncodeError，
+# 让脚本在所有终端下都能安全输出。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+
 # 必须在 import app 之前设置：让测试用自己的数据目录，并允许访问本机地址
 shutil.rmtree(TEST_DATA, ignore_errors=True)
 os.environ["MIAOQU_DATA_DIR"] = str(TEST_DATA)
