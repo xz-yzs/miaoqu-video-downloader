@@ -24,6 +24,9 @@
     retry: new Map(),
     pollTimer: null,
     busy: false,
+    insight: null,
+    insightLang: null,
+    playlist: null,
   };
 
   // ---------------------------------------------------------------- 工具
@@ -145,7 +148,7 @@
   }
 
   // ---------------------------------------------------------------- 解析
-  async function doParse(rawText) {
+  async function doParse(rawText, fromPlaylist) {
     if (state.busy) return;
     const urls = extractUrls(rawText);
     if (!urls.length) {
@@ -171,10 +174,15 @@
     try {
       let info = await api('/api/parse', { method: 'POST', body: { url: target } });
       if (info.kind === 'playlist') {
-        const first = (info.entries || [])[0];
-        if (!first) throw new Error('这个合集里没有可用的视频');
-        toast(`这是合集（${info.count} 个视频），先取第一个`, '');
-        info = await api('/api/parse', { method: 'POST', body: { url: first.url } });
+        const entries = (info.entries || []).filter((entry) => entry.url);
+        if (!entries.length) throw new Error('这个合集里没有可用的视频');
+        state.playlist = { title: info.title || '合集', entries, active: entries[0].url };
+        renderPlaylist();
+        toast(`检测到合集（${entries.length} 个），先解析第一个`, '');
+        info = await api('/api/parse', { method: 'POST', body: { url: entries[0].url } });
+      } else if (!fromPlaylist) {
+        state.playlist = null;
+        renderPlaylist();
       }
       if (info.kind !== 'video') throw new Error('没有拿到视频信息');
       state.current = info;
@@ -206,6 +214,38 @@
     const video = options.filter((o) => o.kind === 'video' && !o.locked);
     const concrete = video.find((o) => o.key !== 'best');
     return (concrete || video[0] || options[0] || { key: 'best' }).key;
+  }
+
+  function renderPlaylist() {
+    const box = $('#playlistBox');
+    const pl = state.playlist;
+    if (!pl || !pl.entries.length) {
+      if (box) box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    $('#playlistCount').textContent = `${pl.entries.length} 个`;
+    const list = $('#playlistItems');
+    list.innerHTML = '';
+    pl.entries.forEach((entry, index) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'playlist-item' + (entry.url === pl.active ? ' is-active' : '');
+      b.title = entry.title || '';
+      const no = document.createElement('span');
+      no.className = 'p-no';
+      no.textContent = `P${index + 1}`;
+      b.appendChild(no);
+      b.appendChild(document.createTextNode(entry.title || `第 ${index + 1} 段`));
+      b.addEventListener('click', () => {
+        if (!state.playlist || entry.url === state.playlist.active) return;
+        state.playlist.active = entry.url;
+        renderPlaylist();
+        $('#urlInput').value = entry.url;
+        doParse(entry.url, true);
+      });
+      list.appendChild(b);
+    });
   }
 
   function renderResult(info) {
@@ -248,8 +288,6 @@
     else note.textContent = 'Pro · 全部清晰度可用';
 
     updateRemainNote();
-    $('#insightBody').hidden = true;
-    $('#insightEmpty').hidden = false;
   }
 
   // ---------------------------------------------------------------- 下载
@@ -400,6 +438,19 @@
         a.setAttribute('download', '');
         a.textContent = '保存文件';
         actions.appendChild(a);
+
+        const sum = document.createElement('button');
+        sum.className = 'btn btn-ghost';
+        sum.textContent = '摘要';
+        sum.addEventListener('click', () => openInsight({
+          jobId: job.id,
+          url: job.url,
+          title: job.title || job.filename || '视频摘要',
+          thumb: job.thumb || '',
+          meta: [job.quality_label, job.filesize_string].filter(Boolean).join(' · '),
+        }));
+        actions.appendChild(sum);
+
         el.appendChild(actions);
       }
       if (job.status === 'error' && state.retry.has(job.id)) {
@@ -427,6 +478,9 @@
         filesize_string: m.filesize_string,
         progress: 100,
         filename: m.filename,
+        thumb: m.thumbnail || '',
+        url: m.source_url || '',
+        quality_label: m.quality || '',
       }));
       const ids = new Set(state.jobs.map((j) => j.id));
       state.jobs = [...state.jobs, ...history.filter((h) => !ids.has(h.id))].slice(0, 30);
@@ -436,36 +490,223 @@
     }
   }
 
-  // ---------------------------------------------------------------- 摘要
-  async function doSummary() {
-    if (!state.current) return;
-    const btn = $('#summaryBtn');
-    btn.disabled = true;
-    btn.querySelector('span').textContent = '生成中…';
+  // ---------------------------------------------------------------- 摘要抽屉
+  function openInsight(ctx) {
+    state.insight = ctx || {};
+    state.insightLang = null;
+    const d = $('#insightDrawer');
+    d.hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#drawerTitle').textContent = ctx.title || '视频摘要';
+    $('#drawerMeta').textContent = ctx.meta || '';
+    const thumb = $('#drawerThumb');
+    thumb.style.backgroundImage = ctx.thumb ? `url("${ctx.thumb}")` : '';
+    $('#drawerLang').innerHTML = '<option>自动</option>';
+    $('#drawerLang').disabled = true;
+    $('#drawerSrt').hidden = !ctx.jobId;
+    $('#drawerHint').textContent = '';
+    loadInsight(false);
+  }
+
+  function closeInsight() {
+    $('#insightDrawer').hidden = true;
+    document.body.style.overflow = '';
+    state.insight = null;
+  }
+
+  function loadingHTML(text) {
+    return `<div class="drawer-loading"><div class="spinner"></div><p>${esc(text)}</p></div>`;
+  }
+
+  async function loadInsight(refresh) {
+    const ctx = state.insight;
+    if (!ctx) return;
+    const body = $('#drawerBody');
+    body.innerHTML = loadingHTML('正在取字幕，然后生成摘要…');
+    $('#drawerHint').textContent = '';
+    const lang = state.insightLang;
+
     try {
-      const data = await api('/api/insight', {
-        method: 'POST',
-        body: { url: state.current.webpage_url, action: 'summary' },
-        timeout: 120000,
-      });
-      const body = $('#insightBody');
-      $('#insightEmpty').hidden = true;
-      body.hidden = false;
-      if (data.mode === 'unavailable') {
-        body.innerHTML = `<p class="insight-empty">${esc(data.note || '没有字幕，无法总结')}</p>`;
-      } else if (data.mode === 'llm') {
-        body.innerHTML = `<div>${esc(data.summary)}</div><div class="insight-note">由 ${esc(data.model)} 生成 · 字幕 ${data.characters} 字</div>`;
+      let data;
+      if (ctx.jobId) {
+        const q = new URLSearchParams();
+        if (lang) q.set('lang', lang);
+        if (refresh) q.set('refresh', '1');
+        data = await api(`/api/jobs/${ctx.jobId}/insight?${q.toString()}`, { timeout: 150000 });
       } else {
-        const bullets = (data.bullets || []).map((b) => `<li>${esc(b)}</li>`).join('');
-        body.innerHTML = `<ul>${bullets}</ul><div class="insight-note">${esc(data.note || '')}</div>`;
+        data = await api('/api/insight', {
+          method: 'POST',
+          body: { url: ctx.url, action: 'summary', lang: lang || null },
+          timeout: 150000,
+        });
+      }
+      renderInsight(data);
+    } catch (e) {
+      if (e.status === 402) {
+        closeInsight();
+        openModal();
+        toast('视频摘要是 Pro 权益', '');
+        return;
+      }
+      body.innerHTML = `<div class="summary-empty">
+        <h3>生成失败</h3>
+        <p>${esc(e.message || '未知错误')}</p>
+      </div>`;
+    }
+  }
+
+  function renderInsight(data) {
+    const body = $('#drawerBody');
+    const langSel = $('#drawerLang');
+
+    const langs = data.langs || [];
+    if (langs.length > 1) {
+      langSel.innerHTML = langs
+        .map((item) => `<option value="${esc(item.lang)}"${item.lang === data.lang ? ' selected' : ''}>${esc(item.name)}${item.auto ? '（自动）' : ''}</option>`)
+        .join('');
+      langSel.disabled = false;
+    } else {
+      langSel.disabled = true;
+    }
+
+    if (data.mode === 'unavailable') {
+      body.innerHTML = `<div class="summary-empty">
+        <h3>这个视频拿不到字幕</h3>
+        <p>${esc(data.note || '没有字幕，无法总结')}</p>
+        <code>cookies.txt → 项目根目录，然后重启服务</code>
+      </div>`;
+      $('#drawerHint').textContent = 'B 站字幕需要登录态';
+      return;
+    }
+
+    const isLocal = data.mode === 'local';
+    const badge = isLocal
+      ? `<span class="summary-badge local">本地算法</span>`
+      : `<span class="summary-badge">模型生成 · ${esc(data.model || '')}</span>`;
+    const cached = data.cached ? `<span class="summary-badge cached">缓存</span>` : '';
+
+    const bullets = (data.bullets || []).length
+      ? `<ul class="summary-list">${data.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>`
+      : '';
+    const audience = data.audience ? `<p class="summary-audience">适合：${esc(data.audience)}</p>` : '';
+    const note = data.note
+      ? `<p class="summary-note">${esc(data.note)}${isLocal ? '。想要真正的摘要，点右上角「设置」填模型 Key。' : ''}</p>`
+      : '';
+
+    body.innerHTML = `
+      <div>${badge}${cached}</div>
+      ${data.summary ? `<p class="summary-text">${esc(data.summary)}</p>` : ''}
+      ${bullets}
+      ${audience}
+      ${note}
+      <div class="sub-title">字幕全文（${data.characters || 0} 字）</div>
+      <div class="sub-text" id="subText"></div>
+    `;
+
+    const subText = $('#subText');
+    if (subText) {
+      subText.textContent = data.text || '（字幕为空）';
+    }
+
+    const label = data.lang ? `语言 ${data.lang}` : '自动语言';
+    $('#drawerHint').textContent = `${label} · ${data.characters || 0} 字`;
+  }
+
+  async function downloadSrt() {
+    const ctx = state.insight;
+    if (!ctx || !ctx.jobId) return;
+    const q = state.insightLang ? `?lang=${encodeURIComponent(state.insightLang)}` : '';
+    try {
+      const res = await fetch(`/api/jobs/${ctx.jobId}/subtitle${q}`, { headers: proHeader() });
+      if (!res.ok) {
+        toast(res.status === 404 ? '没有字幕可下载' : '字幕下载失败', 'err');
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(ctx.title || '字幕').slice(0, 40)}.srt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch {
+      toast('字幕下载失败', 'err');
+    }
+  }
+
+  function proHeader() {
+    return state.token ? { 'X-Miaoqu-Pro': state.token } : {};
+  }
+
+  // ---------------------------------------------------------------- 设置
+  async function openSettings() {
+    $('#settingsModal').hidden = false;
+    $('#setStatus').textContent = '';
+    $('#setStatus').className = 'settings-status';
+    try {
+      const s = await api('/api/settings');
+      $('#setBase').value = s.base_url || '';
+      $('#setModel').value = s.model || '';
+      $('#setKey').value = '';
+      $('#setKey').placeholder = s.has_key
+        ? `已保存 ${s.key_masked}，留空不修改`
+        : '留空表示不配置，摘要走本地算法';
+      $('#setCookie').innerHTML = s.cookies
+        ? '已检测到 <code>cookies.txt</code>，B 站字幕可以取。'
+        : `未检测到 cookies.txt。B 站字幕需要登录态，把导出的文件放到 <code>${esc(s.cookies_path)}</code> 后重启服务。`;
+    } catch (e) {
+      $('#setStatus').textContent = e.message || '读取设置失败';
+      $('#setStatus').className = 'settings-status err';
+    }
+  }
+
+  function closeSettings() { $('#settingsModal').hidden = true; }
+
+  async function saveSettings() {
+    const body = {
+      llm_base_url: $('#setBase').value.trim(),
+      llm_model: $('#setModel').value.trim(),
+    };
+    const key = $('#setKey').value.trim();
+    if (key) body.llm_api_key = key;
+    try {
+      const s = await api('/api/settings', { method: 'PUT', body });
+      $('#setKey').value = '';
+      $('#setKey').placeholder = s.has_key ? `已保存 ${s.key_masked}，留空不修改` : '留空表示不配置，摘要走本地算法';
+      $('#setStatus').textContent = s.has_key ? '已保存，摘要将走模型生成' : '已保存，未配置 Key，摘要走本地算法';
+      $('#setStatus').className = 'settings-status ok';
+      toast('设置已保存', 'ok');
+      refreshQuota();
+    } catch (e) {
+      $('#setStatus').textContent = e.message || '保存失败';
+      $('#setStatus').className = 'settings-status err';
+    }
+  }
+
+  async function testSettings() {
+    $('#setStatus').textContent = '测试中…';
+    $('#setStatus').className = 'settings-status';
+    const body = { llm_base_url: $('#setBase').value.trim(), llm_model: $('#setModel').value.trim() };
+    const key = $('#setKey').value.trim();
+    if (key) body.llm_api_key = key;
+    try {
+      if (key || !$('#setBase').value.trim()) {
+        // 先把当前表单值保存，再测，避免测的是旧配置
+        await api('/api/settings', { method: 'PUT', body });
+      }
+      const r = await api('/api/settings/test', { method: 'POST' });
+      if (r.ok) {
+        $('#setStatus').textContent = `连接成功 · ${r.model} · ${r.latency_ms} ms`;
+        $('#setStatus').className = 'settings-status ok';
+      } else {
+        $('#setStatus').textContent = r.error || '连接失败';
+        $('#setStatus').className = 'settings-status err';
       }
     } catch (e) {
-      if (e.status === 402) { openModal(); toast('视频摘要是 Pro 权益', ''); }
-      else if (e.status === 501) toast(e.message, '');
-      else toast(e.message || '摘要生成失败', 'err');
-    } finally {
-      btn.disabled = false;
-      btn.querySelector('span').textContent = '生成摘要';
+      $('#setStatus').textContent = e.message || '连接失败';
+      $('#setStatus').className = 'settings-status err';
     }
   }
 
@@ -547,13 +788,42 @@
     });
 
     $('#downloadBtn').addEventListener('click', startDownload);
-    $('#summaryBtn').addEventListener('click', doSummary);
+    $('#summaryBtn').addEventListener('click', () => {
+      if (!state.current) return;
+      openInsight({
+        url: state.current.webpage_url || state.current.url,
+        title: state.current.title,
+        thumb: state.current.thumbnail || '',
+        meta: [state.current.uploader, state.current.duration_string].filter(Boolean).join(' · '),
+      });
+    });
     $('#proBtn').addEventListener('click', openModal);
     $$('[data-upgrade]').forEach((b) => b.addEventListener('click', openModal));
     $('#redeemBtn').addEventListener('click', redeem);
     $('#redeemInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') redeem(); });
     $$('[data-close]').forEach((n) => n.addEventListener('click', closeModal));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+
+    // 摘要抽屉
+    $$('[data-close-drawer]').forEach((n) => n.addEventListener('click', closeInsight));
+    $('#drawerRefresh').addEventListener('click', () => loadInsight(true));
+    $('#drawerSrt').addEventListener('click', downloadSrt);
+    $('#drawerLang').addEventListener('change', (e) => {
+      state.insightLang = e.target.value;
+      loadInsight(false);
+    });
+
+    // 设置弹窗
+    $('#settingsBtn').addEventListener('click', openSettings);
+    $$('[data-close-settings]').forEach((n) => n.addEventListener('click', closeSettings));
+    $('#setSave').addEventListener('click', saveSettings);
+    $('#setTest').addEventListener('click', testSettings);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!$('#insightDrawer').hidden) closeInsight();
+      else if (!$('#settingsModal').hidden) closeSettings();
+      else closeModal();
+    });
 
     $('#mobileCta').addEventListener('click', () => {
       $('#urlInput').scrollIntoView({ behavior: 'smooth', block: 'center' });

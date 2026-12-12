@@ -14,9 +14,11 @@ import urllib.request
 from collections import Counter
 from typing import Any
 
-from . import config, ytdlp
+from . import config, settings, ytdlp
 
 log = logging.getLogger("miaoqu.insight")
+
+CACHE_DIR = config.DATA_DIR / "insights"
 
 _UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -35,7 +37,7 @@ class LlmRequired(RuntimeError):
 
 
 def llm_enabled() -> bool:
-    return config.LLM_ENABLED
+    return settings.enabled()
 
 
 # --------------------------------------------------------------------------
@@ -47,14 +49,18 @@ def get_transcript(url: str, lang: str | None = None) -> dict[str, Any]:
     autos: dict = info.get("automatic_captions") or {}
     manual = bool(subs)
     pool = subs or autos
+    title = info.get("title") or ""
     if not pool:
         return {
             "available": False,
             "text": "",
             "lang": None,
             "auto": False,
-            "title": info.get("title") or "",
-            "reason": "这个视频没有字幕轨，无法做字幕相关的处理",
+            "title": title,
+            "characters": 0,
+            "langs": [],
+            "srt": "",
+            "reason": "这个视频没有字幕轨。B 站的字幕需要登录态，把 cookies.txt 放到项目根目录再试。",
         }
 
     chosen = _pick_lang(pool, lang)
@@ -62,16 +68,119 @@ def get_transcript(url: str, lang: str | None = None) -> dict[str, Any]:
     headers = {"User-Agent": _UA}
     headers.update(track.get("http_headers") or {})
     raw = _http_get(track["url"], headers)
-    text = _vtt_to_text(raw)
+    cues = _parse_cues(raw)
+    text = _cues_to_text(cues) if cues else _vtt_to_text(raw)
+    srt = _cues_to_srt(cues) if cues else ""
     return {
         "available": bool(text),
         "text": text,
         "lang": chosen,
         "auto": not manual,
-        "title": info.get("title") or "",
+        "title": title,
         "characters": len(text),
+        "langs": _lang_list(subs, autos),
+        "srt": srt,
         "reason": "" if text else "字幕内容为空",
     }
+
+
+def _lang_list(subs: dict, autos: dict) -> list[dict[str, Any]]:
+    seen: dict[str, dict[str, Any]] = {}
+    for pool, auto in ((subs, False), (autos, True)):
+        for code, tracks in pool.items():
+            if code in seen:
+                continue
+            name = ""
+            if tracks and isinstance(tracks[0], dict):
+                name = tracks[0].get("name") or ""
+            seen[code] = {"lang": code, "name": name or code, "auto": auto}
+    return list(seen.values())
+
+
+_CUE_TIME = re.compile(
+    r"(\d{1,2}):(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{3})"
+)
+_CUE_TIME_SHORT = re.compile(
+    r"(\d{1,2}):(\d{2})[.,](\d{3})\s*-->\s*(\d{1,2}):(\d{2})[.,](\d{3})"
+)
+
+
+def _parse_cues(raw: str) -> list[tuple[float, float, str]]:
+    """把 VTT / SRT / B 站 JSON 字幕统一成 (开始, 结束, 文本) 列表。"""
+    raw = (raw or "").strip()
+    if raw.startswith("{") and '"body"' in raw:
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = {}
+        cues: list[tuple[float, float, str]] = []
+        for item in data.get("body") or []:
+            content = _clean_text(item.get("content") or "")
+            if content:
+                cues.append((float(item.get("from") or 0), float(item.get("to") or 0), content))
+        if cues:
+            return cues
+
+    cues = []
+    for block in re.split(r"\n\s*\n", raw):
+        lines = [line.strip() for line in block.splitlines() if line.strip()]
+        if not lines:
+            continue
+        hit = next((i for i, line in enumerate(lines) if "-->" in line), None)
+        if hit is None:
+            continue
+        start, end = 0.0, 0.0
+        found = _CUE_TIME.search(lines[hit])
+        if found:
+            start = _secs(*found.groups()[:4])
+            end = _secs(*found.groups()[4:])
+        else:
+            short = _CUE_TIME_SHORT.search(lines[hit])
+            if short:
+                start = int(short.group(1)) * 60 + int(short.group(2)) + int(short.group(3)) / 1000
+                end = int(short.group(4)) * 60 + int(short.group(5)) + int(short.group(6)) / 1000
+        text = " ".join(_clean_text(line) for line in lines[hit + 1:]).strip()
+        if text:
+            cues.append((start, end, text))
+    return cues
+
+
+def _secs(hours: str, minutes: str, seconds: str, millis: str) -> float:
+    return int(hours) * 3600 + int(minutes) * 60 + int(seconds) + int(millis) / 1000
+
+
+def _clean_text(text: str) -> str:
+    text = _TAG.sub("", text)
+    return (
+        text.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+        .replace("&quot;", '"').replace("&#39;", "'").replace("&nbsp;", " ")
+    ).strip()
+
+
+def _cues_to_text(cues: list[tuple[float, float, str]]) -> str:
+    lines: list[str] = []
+    for _, _, text in cues:
+        if text and (not lines or lines[-1] != text):
+            lines.append(text)
+    return "\n".join(lines).strip()
+
+
+def _cues_to_srt(cues: list[tuple[float, float, str]]) -> str:
+    out: list[str] = []
+    for index, (start, end, text) in enumerate(cues, 1):
+        out.append(str(index))
+        out.append(f"{_srt_time(start)} --> {_srt_time(end)}")
+        out.append(text)
+        out.append("")
+    return "\n".join(out).strip() + "\n" if out else ""
+
+
+def _srt_time(seconds: float) -> str:
+    millis = int(round(max(seconds, 0) * 1000))
+    hours, millis = divmod(millis, 3_600_000)
+    minutes, millis = divmod(millis, 60_000)
+    secs, millis = divmod(millis, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
 
 
 def _pick_lang(pool: dict, wanted: str | None) -> str:
@@ -126,28 +235,40 @@ SUMMARY_PROMPT = (
 )
 
 
-def summarize(url: str, title: str = "") -> dict[str, Any]:
-    transcript = get_transcript(url)
+def summarize(url: str, title: str = "", lang: str | None = None) -> dict[str, Any]:
+    transcript = get_transcript(url, lang)
     text = transcript.get("text", "")
+    base = {
+        "lang": transcript.get("lang"),
+        "langs": transcript.get("langs") or [],
+        "characters": len(text),
+        "title": transcript.get("title") or title,
+    }
     if not text:
         return {
+            **base,
             "mode": "unavailable",
             "summary": "",
             "bullets": [],
+            "text": "",
             "note": transcript.get("reason") or "没有字幕，无法总结",
         }
 
-    if llm_enabled():
+    eff = settings.effective()
+    if eff["api_key"]:
         try:
             content = _llm_chat(
-                SUMMARY_PROMPT.format(title=title or transcript.get("title", ""), transcript=text[:12000])
+                SUMMARY_PROMPT.format(title=base["title"], transcript=text[:12000])
             )
+            parsed = _parse_llm_output(content)
             return {
+                **base,
                 "mode": "llm",
-                "model": config.LLM_MODEL,
-                "summary": content.strip(),
-                "lang": transcript.get("lang"),
-                "characters": len(text),
+                "model": eff["model"],
+                "summary": parsed["summary"],
+                "bullets": parsed["bullets"],
+                "audience": parsed["audience"],
+                "text": text[:20000],
                 "note": "",
             }
         except Exception as exc:  # noqa: BLE001 - 模型失败要降级而不是报错
@@ -158,14 +279,68 @@ def summarize(url: str, title: str = "") -> dict[str, Any]:
 
     bullets = _extractive_summary(text, limit=5)
     return {
+        **base,
         "mode": "local",
         "model": "local-extractive",
-        "summary": bullets[0] if bullets else "",
+        "summary": "",
         "bullets": bullets,
-        "lang": transcript.get("lang"),
-        "characters": len(text),
+        "audience": "",
+        "text": text[:20000],
         "note": note,
     }
+
+
+def _parse_llm_output(text: str) -> dict[str, Any]:
+    """把模型输出拆成一句话、要点、适合谁看；拆不出来就整段当摘要。"""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    bullets: list[str] = []
+    summary = ""
+    audience = ""
+    for line in lines:
+        numbered = re.match(r"^\d+[).、]\s*", line)
+        bullet = re.match(r"^[-•·*]\s*", line)
+        body = re.sub(r"^\d+[).、]\s*", "", re.sub(r"^[-•·*]\s*", "", line)).strip()
+        if not body:
+            continue
+        if bullet:
+            bullets.append(body)
+        elif "适合谁看" in line or ("适合" in line and len(body) < 60):
+            audience = re.sub(r"^适合谁看[:：]\s*", "", body)
+        elif numbered and bullets:
+            bullets.append(body)
+        elif not summary:
+            summary = re.sub(r"^一句话概括[:：]\s*", "", body)
+    if not summary and bullets:
+        summary = bullets[0]
+    return {"summary": summary or (text or "").strip()[:200], "bullets": bullets[:6], "audience": audience}
+
+
+def cached_summary(
+    cache_key: str,
+    url: str,
+    title: str = "",
+    lang: str | None = None,
+    refresh: bool = False,
+) -> dict[str, Any]:
+    """按 job 缓存摘要，重复点不重复拉字幕和调模型。"""
+    path = CACHE_DIR / f"{cache_key}.json"
+    if not refresh and path.exists():
+        try:
+            data = json.loads(path.read_text("utf-8"))
+            data["cached"] = True
+            return data
+        except (OSError, ValueError):
+            pass
+
+    result = summarize(url, title, lang)
+    if result.get("mode") != "unavailable":
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(result, ensure_ascii=False), "utf-8")
+        except OSError as exc:
+            log.warning("写摘要缓存失败：%s", exc)
+    result["cached"] = False
+    return result
 
 
 def _extractive_summary(text: str, limit: int = 5) -> list[str]:
@@ -212,7 +387,7 @@ def translate(url: str, target: str = "简体中文", lang: str | None = None) -
         "translated": translated.strip(),
         "source_lang": transcript.get("lang"),
         "characters": len(text),
-        "model": config.LLM_MODEL,
+        "model": settings.effective()["model"],
         "note": "",
     }
 
@@ -221,10 +396,11 @@ def translate(url: str, target: str = "简体中文", lang: str | None = None) -
 # 大模型调用（OpenAI 兼容）
 # --------------------------------------------------------------------------
 def _llm_chat(prompt: str, timeout: int = 90) -> str:
-    if not config.LLM_API_KEY:
+    eff = settings.effective()
+    if not eff["api_key"]:
         raise LlmRequired("未配置大模型 Key")
     payload = {
-        "model": config.LLM_MODEL,
+        "model": eff["model"],
         "messages": [
             {"role": "system", "content": "你是严谨、简洁的中文内容助手。"},
             {"role": "user", "content": prompt},
@@ -232,13 +408,13 @@ def _llm_chat(prompt: str, timeout: int = 90) -> str:
         "temperature": 0.3,
         "stream": False,
     }
-    url = config.LLM_BASE_URL.rstrip("/") + "/chat/completions"
+    url = eff["base_url"].rstrip("/") + "/chat/completions"
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {config.LLM_API_KEY}",
+            "Authorization": f"Bearer {eff['api_key']}",
         },
         method="POST",
     )

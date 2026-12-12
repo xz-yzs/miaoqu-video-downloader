@@ -237,8 +237,36 @@ class Jobs:
         items.sort(key=lambda m: m.get("finished_at", 0), reverse=True)
         return items[:limit]
 
-    def find_ready_file(self, job_id: str) -> Path | None:
+    def get_or_meta(self, job_id: str) -> dict[str, Any] | None:
+        """先查内存里的任务；进程重启后回退到磁盘上的 meta.json。
+
+        素材库里的旧任务不在内存里，但摘要和字幕下载仍然要能用到它。
+        """
         job = self.get(job_id)
+        if job:
+            return job
+        meta_path = config.DOWNLOAD_DIR / job_id / "meta.json"
+        if not meta_path.exists():
+            return None
+        try:
+            meta = json.loads(meta_path.read_text("utf-8"))
+        except (OSError, ValueError):
+            return None
+        return {
+            "id": job_id,
+            "status": "done",
+            "url": meta.get("source_url") or "",
+            "title": meta.get("title") or "",
+            "dir": str(config.DOWNLOAD_DIR / job_id),
+            "filename": meta.get("filename") or "",
+            "filesize": meta.get("filesize") or 0,
+            "filesize_string": meta.get("filesize_string") or "",
+            "thumbnail": meta.get("thumbnail"),
+            "quality_label": meta.get("quality") or "",
+        }
+
+    def find_ready_file(self, job_id: str) -> Path | None:
+        job = self.get_or_meta(job_id)
         if not job or job["status"] != "done":
             return None
         job_dir = Path(job["dir"])

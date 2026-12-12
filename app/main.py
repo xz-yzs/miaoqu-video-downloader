@@ -13,15 +13,18 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote
 
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
-from . import browser, config, insight, security, ytdlp
+from . import browser, config, insight, security, settings, ytdlp
 from .jobs import JobError, jobs
 from .store import store
+from .utils import safe_filename
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("miaoqu")
@@ -35,7 +38,7 @@ _parse_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 async def lifespan(app: FastAPI):
     config.ensure_dirs()
     log.info("秒取启动 | ffmpeg=%s | cookies=%s | llm=%s",
-             config.FFMPEG or "无", config.HAS_COOKIES, config.LLM_ENABLED)
+             config.FFMPEG or "无", config.HAS_COOKIES, settings.enabled())
     yield
 
 
@@ -153,6 +156,13 @@ class InsightIn(BaseModel):
     lang: str | None = None
 
 
+class SettingsIn(BaseModel):
+    llm_base_url: str | None = Field(default=None, max_length=512)
+    llm_model: str | None = Field(default=None, max_length=128)
+    llm_api_key: str | None = Field(default=None, max_length=512)
+    clear_key: bool = False
+
+
 # --------------------------------------------------------------------------
 # 页面
 # --------------------------------------------------------------------------
@@ -184,7 +194,7 @@ async def health() -> dict[str, Any]:
         "ffmpeg": bool(config.FFMPEG),
         "browser": browser.available(),
         "cookies": config.HAS_COOKIES,
-        "llm": config.LLM_ENABLED,
+        "llm": settings.enabled(),
         "concurrency": config.MAX_CONCURRENT,
         "active": jobs.active_count(),
     }
@@ -483,13 +493,96 @@ async def insight_api(payload: InsightIn, request: Request,
 
     try:
         if payload.action == "summary":
-            return insight.summarize(url)
-        return insight.translate(url, payload.target, payload.lang)
+            return await run_in_threadpool(insight.summarize, url, "", payload.lang)
+        return await run_in_threadpool(insight.translate, url, payload.target, payload.lang)
     except insight.LlmRequired as exc:
         return _err(501, str(exc), "llm_required")
     except Exception as exc:  # noqa: BLE001
         log.warning("insight failed: %s", exc)
         return _err(422, ytdlp.humanize_error(exc), "insight_failed")
+
+
+# --------------------------------------------------------------------------
+# 设置：模型配置
+# --------------------------------------------------------------------------
+@app.get("/api/settings")
+async def get_settings() -> dict[str, Any]:
+    return settings.public()
+
+
+@app.put("/api/settings")
+async def put_settings(payload: SettingsIn) -> Any:
+    try:
+        return settings.update(payload.model_dump(exclude_none=True))
+    except OSError as exc:
+        return _err(500, f"保存失败：{exc}", "settings_failed")
+
+
+@app.post("/api/settings/test")
+async def test_settings() -> Any:
+    result = await run_in_threadpool(settings.test_connection)
+    return result
+
+
+# --------------------------------------------------------------------------
+# 按任务生成摘要 / 下载字幕
+# --------------------------------------------------------------------------
+def _ready_job(job_id: str) -> dict[str, Any] | JSONResponse:
+    job = jobs.get_or_meta(job_id)
+    if not job:
+        return _err(404, "任务不存在", "not_found")
+    if job.get("status") != "done":
+        return _err(400, "任务还没下载完成，完成后再生成摘要", "not_ready")
+    return job
+
+
+@app.get("/api/jobs/{job_id}/insight")
+async def job_insight(job_id: str, lang: str | None = None, refresh: bool = False,
+                      x_miaoqu_pro: str | None = Header(default=None)) -> Any:
+    if _pro_info(x_miaoqu_pro) is None:
+        return _err(402, "视频摘要是 Pro 权益", "pro_only")
+    job = _ready_job(job_id)
+    if isinstance(job, JSONResponse):
+        return job
+    try:
+        result = await run_in_threadpool(
+            insight.cached_summary,
+            f"{job_id}-{lang or 'auto'}",
+            job.get("url", ""),
+            job.get("title", ""),
+            lang,
+            refresh,
+        )
+        return result
+    except insight.LlmRequired as exc:
+        return _err(501, str(exc), "llm_required")
+    except Exception as exc:  # noqa: BLE001
+        log.warning("job insight failed: %s", exc)
+        return _err(422, ytdlp.humanize_error(exc), "insight_failed")
+
+
+@app.get("/api/jobs/{job_id}/subtitle")
+async def job_subtitle(job_id: str, lang: str | None = None,
+                       x_miaoqu_pro: str | None = Header(default=None)) -> Any:
+    if _pro_info(x_miaoqu_pro) is None:
+        return _err(402, "字幕导出是 Pro 权益", "pro_only")
+    job = _ready_job(job_id)
+    if isinstance(job, JSONResponse):
+        return job
+    try:
+        transcript = await run_in_threadpool(insight.get_transcript, job.get("url", ""), lang)
+    except Exception as exc:  # noqa: BLE001
+        return _err(422, ytdlp.humanize_error(exc), "subtitle_failed")
+    if not transcript.get("available"):
+        return _err(404, transcript.get("reason") or "没有字幕", "no_subtitle")
+
+    body = transcript.get("srt") or transcript.get("text") or ""
+    name = safe_filename(f"{job.get('title') or job_id} [{job_id}]", 70) + ".srt"
+    return Response(
+        body,
+        media_type="application/x-subrip; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"},
+    )
 
 
 @app.get("/api/qr")

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF8F3" />
 <meta name="description" content="秒取 MIAOQU：粘贴链接，取走全网视频。支持 B站、抖音、YouTube、小红书等 1000+ 站点，4K 原画、批量下载、手机可用。" />
 <title>秒取 MIAOQU · 一个链接，取走全网视频</title>
-<link rel="stylesheet" href="/static/styles.css?v=1.4.0" />
+<link rel="stylesheet" href="/static/styles.css?v=1.6.0" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E0F13'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='%23C6F24E'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -30,6 +30,7 @@
       <span class="quota-pill" id="quotaPill" title="今日免费次数">
         <span class="dot"></span><span id="quotaText">每天免费 3 次</span>
       </span>
+      <button class="btn btn-ghost btn-sm nav-gear" id="settingsBtn" title="模型与字幕设置" aria-label="设置">设置</button>
       <button class="btn btn-gold btn-sm" id="proBtn">解锁 Pro</button>
     </div>
   </div>
@@ -78,6 +79,14 @@
     <div class="wb-grid">
       <!-- 左：解析结果 -->
       <div class="panel result-panel" id="resultPanel">
+        <div class="playlist" id="playlistBox" hidden>
+          <div class="playlist-head">
+            <span class="field-label">合集 / 分 P</span>
+            <span class="field-note" id="playlistCount"></span>
+          </div>
+          <div class="playlist-items" id="playlistItems"></div>
+        </div>
+
         <div class="empty-state" id="resultEmpty">
           <div class="empty-glyph">
             <svg viewBox="0 0 48 48" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="10" width="36" height="26" rx="4"/><path d="M20 19l10 5-10 5z" stroke-linejoin="round"/><path d="M6 30h36"/></svg>
@@ -121,8 +130,7 @@
               <span class="insight-title"><span class="glyph">✦</span> 视频摘要</span>
               <span class="pro-tag">PRO</span>
             </div>
-            <p class="insight-empty" id="insightEmpty">长视频先看要点，省一半时间。需要 Pro 权益。</p>
-            <div class="insight-body" id="insightBody" hidden></div>
+            <p class="insight-empty">有字幕的视频可以生成要点摘要；B 站字幕需要登录态。</p>
             <button class="btn btn-ghost btn-sm" id="summaryBtn">
               <span>生成摘要</span>
             </button>
@@ -420,6 +428,61 @@
   </div>
 </div>
 
+<!-- ============ 摘要抽屉 ============ -->
+<div class="drawer" id="insightDrawer" hidden>
+  <div class="drawer-backdrop" data-close-drawer></div>
+  <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <header class="drawer-head">
+      <div class="drawer-video">
+        <div class="drawer-thumb" id="drawerThumb"></div>
+        <div class="drawer-video-meta">
+          <h2 id="drawerTitle">视频摘要</h2>
+          <p id="drawerMeta">—</p>
+        </div>
+      </div>
+      <button class="drawer-close" data-close-drawer aria-label="关闭">✕</button>
+    </header>
+
+    <div class="drawer-toolbar">
+      <span class="field-label">字幕语言</span>
+      <select class="select" id="drawerLang" disabled><option>自动</option></select>
+      <button class="btn btn-ghost btn-sm" id="drawerRefresh">重新生成</button>
+    </div>
+
+    <div class="drawer-body" id="drawerBody"></div>
+
+    <footer class="drawer-foot">
+      <button class="btn btn-ghost btn-sm" id="drawerSrt" hidden>下载字幕 SRT</button>
+      <span class="drawer-hint" id="drawerHint"></span>
+    </footer>
+  </aside>
+</div>
+
+<!-- ============ 设置弹窗 ============ -->
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-backdrop" data-close-settings></div>
+  <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <button class="modal-close" data-close-settings aria-label="关闭">✕</button>
+    <p class="eyebrow"><span class="eyebrow-no">设置</span> 模型与字幕</p>
+    <h2 id="settingsTitle">模型配置</h2>
+    <p class="modal-lede">
+      填自己的模型 Key，摘要走模型生成；不填则使用本地抽取式算法。配置只存在本机
+      <code>data/settings.json</code>，不会上传。
+    </p>
+    <div class="settings-form">
+      <label>接口地址<input id="setBase" type="text" spellcheck="false" placeholder="https://api.deepseek.com/v1" /></label>
+      <label>模型名称<input id="setModel" type="text" spellcheck="false" placeholder="deepseek-chat" /></label>
+      <label>API Key<input id="setKey" type="password" spellcheck="false" placeholder="留空表示不修改，输入 sk- 开头" /></label>
+    </div>
+    <p class="settings-status" id="setStatus"></p>
+    <div class="settings-actions">
+      <button class="btn btn-ghost" id="setTest">测试连接</button>
+      <button class="btn btn-primary" id="setSave">保存</button>
+    </div>
+    <div class="settings-cookie" id="setCookie"></div>
+  </div>
+</div>
+
 <!-- ============ 移动端底部条 ============ -->
 <div class="mobile-bar" id="mobileBar">
   <button class="mobile-cta" id="mobileCta">
@@ -430,6 +493,6 @@
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
-<script src="/static/app.js?v=1.4.0" defer></script>
+<script src="/static/app.js?v=1.6.0" defer></script>
 </body>
 </html>

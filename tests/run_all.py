@@ -13,6 +13,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import http.server
+import json
 import os
 import shutil
 import socket
@@ -318,6 +319,137 @@ def t_browser_probe():
 
     path = browser.find_browser()
     assert path is None or isinstance(path, str)
+
+
+@test("设置：保存、脱敏、清除 Key")
+def t_settings_store():
+    from app import settings
+
+    settings.reload()
+    settings.update({"llm_base_url": "https://example.com/v1", "llm_model": "demo-model"})
+    assert settings.public()["base_url"] == "https://example.com/v1"
+
+    settings.update({"llm_api_key": "sk-test-1234567890abcd"})
+    pub = settings.public()
+    assert pub["has_key"] is True
+    assert pub["key_masked"].endswith("abcd")
+    assert "1234567890" not in pub["key_masked"]
+    assert settings.effective()["api_key"] == "sk-test-1234567890abcd"
+    assert settings.enabled() is True
+
+    settings.update({"clear_key": True})
+    assert settings.public()["has_key"] is False
+    assert settings.enabled() is False
+    settings.update({"llm_base_url": "https://api.deepseek.com/v1", "llm_model": "deepseek-chat"})
+
+
+@test("字幕解析：VTT、SRT、B 站 JSON 都能转成 SRT")
+def t_cues():
+    from app import insight
+
+    vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n你好 &amp; 欢迎\n"
+    cues = insight._parse_cues(vtt)
+    assert cues == [(1.0, 3.0, "你好 & 欢迎")], cues
+    srt = insight._cues_to_srt(cues)
+    assert "1\n00:00:01,000 --> 00:00:03,000" in srt
+
+    srt_in = "1\n00:00:02,000 --> 00:00:04,000\n第二句\n"
+    assert insight._parse_cues(srt_in) == [(2.0, 4.0, "第二句")]
+
+    bili = '{"body":[{"from":1.5,"to":2.5,"content":"第一句"}]}'
+    assert insight._parse_cues(bili) == [(1.5, 2.5, "第一句")]
+
+
+@test("模型输出解析：拆出一句话、要点、适合谁看")
+def t_llm_output_parse():
+    from app import insight
+
+    text = "一句话概括：讲了三个概念\n- 损失厌恶\n- 心理账户\n适合谁看：备考的人"
+    parsed = insight._parse_llm_output(text)
+    assert parsed["summary"] == "讲了三个概念"
+    assert parsed["bullets"] == ["损失厌恶", "心理账户"]
+    assert parsed["audience"] == "备考的人"
+
+
+@test("接口：设置读写与 Key 不回传明文")
+def t_api_settings():
+    with TestClient(app) as client:
+        r = client.put("/api/settings", json={"llm_api_key": "sk-api-abcdef123456"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["has_key"] is True
+        assert "abcdef123456" not in json.dumps(body, ensure_ascii=False)
+
+        got = client.get("/api/settings").json()
+        assert got["key_masked"].endswith("3456")
+
+        client.put("/api/settings", json={"clear_key": True})
+        assert client.get("/api/settings").json()["has_key"] is False
+
+
+@test("接口：摘要与字幕导出需要 Pro")
+def t_api_insight_gate():
+    with TestClient(app) as client:
+        assert client.get("/api/jobs/whatever/insight").status_code == 402
+        assert client.get("/api/jobs/whatever/subtitle").status_code == 402
+
+
+@test("摘要：按任务生成（meta 回退），并导出 SRT")
+def t_job_insight():
+    from app import insight, settings, ytdlp as y
+
+    settings.update({"clear_key": True})
+    SAMPLE_DIR.mkdir(parents=True, exist_ok=True)
+    (SAMPLE_DIR / "demo.vtt").write_text(
+        "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n第一个要点是损失厌恶。\n\n"
+        "00:00:05.000 --> 00:00:08.000\n第二个要点是心理账户与锚定效应。\n",
+        "utf-8",
+    )
+    srv = serve_dir(SAMPLE_DIR)
+    port = srv.server_address[1]
+
+    job_id = "testjobinsight"
+    job_dir = config.DOWNLOAD_DIR / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+    (job_dir / "demo.mp4").write_bytes(b"0" * 2048)
+    (job_dir / "meta.json").write_text(json.dumps({
+        "id": job_id, "title": "测试摘要视频", "filename": "demo.mp4",
+        "filesize": 2048, "filesize_string": "2.0KB",
+        "source_url": "https://example.com/video", "quality": "720P",
+    }, ensure_ascii=False), "utf-8")
+
+    original = y.raw_info
+    y.raw_info = lambda url: {  # type: ignore[assignment]
+        "title": "测试摘要视频",
+        "subtitles": {"zh-Hans": [{"url": f"http://127.0.0.1:{port}/demo.vtt", "ext": "vtt", "name": "中文"}]},
+        "automatic_captions": {},
+    }
+    try:
+        with TestClient(app) as client:
+            token = client.post("/api/redeem", json={"code": config.PRO_CODE}).json()["token"]
+            headers = {"X-Miaoqu-Pro": token}
+
+            r = client.get(f"/api/jobs/{job_id}/insight", headers=headers)
+            assert r.status_code == 200, r.text
+            data = r.json()
+            assert data["mode"] == "local", data
+            assert data["bullets"], data
+            assert data["characters"] > 0
+            assert "损失厌恶" in data["text"]
+
+            # 第二次应该命中缓存
+            again = client.get(f"/api/jobs/{job_id}/insight", headers=headers).json()
+            assert again.get("cached") is True
+
+            srt = client.get(f"/api/jobs/{job_id}/subtitle", headers=headers)
+            assert srt.status_code == 200
+            assert "00:00:01,000 --> 00:00:04,000" in srt.text
+    finally:
+        y.raw_info = original
+        srv.shutdown()
+        srv.server_close()
+        shutil.rmtree(job_dir, ignore_errors=True)
+        shutil.rmtree(config.DATA_DIR / "insights", ignore_errors=True)
 
 
 @test("接口：/api/health 与 /api/quota")

@@ -59,6 +59,25 @@ YouTube-dl 的活跃继任者，社区每天维护上千个站点的提取器）
 
 ---
 
+## 摘要与字幕
+
+下载完成后，同一张任务卡片上会多出「摘要」按钮。点开是一个右侧抽屉：上半部分是要点，下半部分是字幕全文，底部可以导出 SRT。
+
+两个入口：结果面板的「生成摘要」，队列卡片的「摘要」。都打开同一个抽屉。
+
+几条规则：
+
+- 有字幕才能总结。拿不到字幕时，抽屉直接说明原因，并提示把 `cookies.txt` 放到项目根目录。B 站的字幕挂在登录态后面，不放 Cookie 基本取不到。
+- 模型来源由你决定。右上角「设置」里填接口地址、模型名和 Key，摘要走模型生成；不填就用本地抽取式算法，界面标「本地算法」，不冒充模型输出。
+- 配置只存本机 `data/settings.json`，接口返回时 Key 一律脱敏。
+- 摘要按任务缓存，重复点开不再重新拉字幕、不再调用模型。
+- 分 P 与合集：解析后顶部会列出分 P，点一下就能切换，下载和摘要都跟着当前那一段走。
+- 没有做语音识别。无字幕的视频不做转录，这是明确的边界。
+
+![摘要抽屉](docs/06-insight.jpg)
+
+---
+
 ## 30 秒跑起来
 
 ```bash
@@ -151,7 +170,8 @@ FastAPI（app/main.py）
 │  ├─ jobs.py            # 内存任务表 + 线程池 + 素材库
 │  ├─ security.py        # SSRF 防护、URL 校验、滑动窗口限流
 │  ├─ store.py           # 单文件持久化：计数、Pro 令牌
-│  ├─ insight.py         # 字幕提取 / 本地摘要 / LLM 摘要与翻译
+│  ├─ settings.py        # 模型配置存 data/settings.json，Key 脱敏
+│  ├─ insight.py         # 字幕提取、本地摘要、LLM 摘要与翻译、摘要缓存
 │  ├─ utils.py           # 体积/时长格式化、文件名清洗、取消异常
 │  ├─ config.py          # 全部配置（环境变量覆盖）
 │  └─ static/            # index.html / styles.css / app.js
@@ -182,6 +202,10 @@ FastAPI（app/main.py）
 | GET | `/api/file/{id}` | 成品下发（`Content-Disposition: attachment`，支持中文名） |
 | GET | `/api/quota` | 今日剩余次数 / 是否 Pro / 限额 / AI 是否就绪 |
 | POST | `/api/redeem` | 兑换 Pro 令牌（演示，不接真实支付） |
+| GET / PUT | `/api/settings` | 模型配置：读取（Key 脱敏）、保存 |
+| POST | `/api/settings/test` | 用当前配置发一次最小请求，验证连通 |
+| GET | `/api/jobs/{id}/insight` | 按下载任务生成摘要，带缓存，可指定字幕语言 |
+| GET | `/api/jobs/{id}/subtitle` | 导出该任务的 SRT 字幕 |
 | POST | `/api/insight` | `{url, action: summary\|translate}` Pro 专属 |
 | GET | `/api/qr?data=` | 手机扫码入口（SVG，纯 Python 生成） |
 | GET | `/api/health` | 版本、ffmpeg、Cookie、并发 |
@@ -230,7 +254,7 @@ FastAPI（app/main.py）
 ## 测试
 
 ```bash
-python tests/run_all.py          # 22 个用例，5 秒跑完，不依赖 pytest
+python tests/run_all.py          # 28 个用例，5 秒跑完，不依赖 pytest
 python scripts/smoke_live.py     # 真实联网：解析 → 下载 → 下发（默认 B 站示例）
 python scripts/smoke_douyin.py   # 抖音免 Cookie 全链路（需要本机有 Chrome/Edge）
 ```
@@ -248,7 +272,7 @@ python scripts/smoke_douyin.py   # 抖音免 Cookie 全链路（需要本机有 
    抖音另有一条独立冒烟：真实浏览器解析 → 直链下载 → 校验文件
 
 ```
-结果：22 通过 / 0 失败 / 0 跳过
+结果：28 通过 / 0 失败 / 0 跳过
 ```
 
 ---
@@ -276,6 +300,7 @@ python scripts/smoke_douyin.py   # 抖音免 Cookie 全链路（需要本机有 
 ## 已知限制
 
 - **不做**绕过 DRM、付费墙、私密内容的能力。
+- 摘要依赖字幕。无字幕的视频不做语音识别，直接提示原因；B 站字幕需要 `cookies.txt`。
 - 抖音单次解析约 8 秒（要启一次浏览器）；图文作品暂不支持（只做视频）。
 - 抖音桥需要本机有 Chrome / Edge（Windows 自带 Edge）；没有浏览器时会给出明确提示。
 - 无用户体系：额度按 IP，同一局域网多设备共用一份额度。
