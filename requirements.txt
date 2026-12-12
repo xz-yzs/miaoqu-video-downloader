@@ -1,7 +1,8 @@
 # 秒取 MIAOQU 运行依赖（Python 3.10+）
-fastapi>=0.110
-uvicorn>=0.27
-yt-dlp>=2025.1.1
-imageio-ffmpeg>=0.5      # 自带 ffmpeg 二进制，免系统安装
-qrcode>=7.4              # 页脚手机扫码（纯 Python，无需 Pillow）
-websocket-client>=1.6    # 抖音浏览器桥：通过 DevTools 协议读取页面数据
+# 版本策略：上限锁 major（>=x.y,<x+1），保证升级可预期；yt-dlp/imageio-ffmpeg 与 vendor\ 实测版本对齐
+fastapi>=0.115,<1.0
+uvicorn>=0.34,<1.0
+yt-dlp>=2026.11.23,<2027.0
+imageio-ffmpeg>=0.8.2,<0.9
+qrcode>=8.2,<9
+websocket-client>=1.9,<2

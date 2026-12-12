@@ -1,22 +1,22 @@
 @echo off
-chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
 
 where python >nul 2>nul
 if errorlevel 1 (
-  echo [x] 没找到 python，请先安装 Python 3.10+ 并勾选 Add to PATH
-  echo [x] 或者去 Release 页下载免安装版本
+  echo [x] Python not found. Install Python 3.10+ and check "Add Python to PATH".
+  echo [x] Or download the portable build from the Release page.
   pause
   exit /b 1
 )
 
-REM 依赖优先用项目内的 vendor\ 目录，其次用全局已安装的包
+REM Dependencies: prefer project-local vendor\ first, then globally installed packages.
 if exist "%~dp0vendor" set "PYTHONPATH=%~dp0vendor;%PYTHONPATH%"
 
 set "HOST=127.0.0.1"
 if /I "%~1"=="lan" set "HOST=0.0.0.0"
 
+chcp 65001 >nul
 echo.
 echo   秒取 MIAOQU  ·  一个链接，取走全网视频
 echo   ------------------------------------------------
