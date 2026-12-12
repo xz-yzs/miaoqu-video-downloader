@@ -6,6 +6,8 @@ wheels/
 .tmp/
 .pip-cache/
 cookies.txt
+# 浏览器扩展默认导出成「域名_cookies.txt」，一并挡掉，避免误提交
+*_cookies.txt
 .tools/
 
 # Python

@@ -321,6 +321,21 @@ def t_browser_probe():
     assert path is None or isinstance(path, str)
 
 
+@test("字幕：过滤弹幕轨，保留内联与外链字幕")
+def t_text_pool():
+    from app import insight
+
+    pool = {
+        "danmaku": [{"ext": "xml", "url": "https://example.com/danmaku.xml"}],
+        "zh-CN": [{"ext": "srt", "data": "1\n00:00:01,000 --> 00:00:02,000\n你好\n"}],
+        "en": [{"ext": "vtt", "url": "https://example.com/en.vtt"}],
+    }
+    clean = insight._text_pool(pool)
+    assert "danmaku" not in clean
+    assert set(clean) == {"zh-CN", "en"}
+    assert insight._pick_lang(clean, None) == "zh-CN"
+
+
 @test("设置：保存、脱敏、清除 Key")
 def t_settings_store():
     from app import settings

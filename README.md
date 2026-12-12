@@ -254,7 +254,7 @@ FastAPI（app/main.py）
 ## 测试
 
 ```bash
-python tests/run_all.py          # 28 个用例，5 秒跑完，不依赖 pytest
+python tests/run_all.py          # 29 个用例，5 秒跑完，不依赖 pytest
 python scripts/smoke_live.py     # 真实联网：解析 → 下载 → 下发（默认 B 站示例）
 python scripts/smoke_douyin.py   # 抖音免 Cookie 全链路（需要本机有 Chrome/Edge）
 ```
@@ -272,7 +272,7 @@ python scripts/smoke_douyin.py   # 抖音免 Cookie 全链路（需要本机有 
    抖音另有一条独立冒烟：真实浏览器解析 → 直链下载 → 校验文件
 
 ```
-结果：28 通过 / 0 失败 / 0 跳过
+结果：29 通过 / 0 失败 / 0 跳过
 ```
 
 ---
@@ -282,7 +282,8 @@ python scripts/smoke_douyin.py   # 抖音免 Cookie 全链路（需要本机有 
 | 场景 | 结果 |
 |---|---|
 | B 站 1080P 解析 | ✅ 3 秒返回标题/作者/时长/66.6MB 预估 |
-| B 站 1080P 下载 + 合并 | ✅ 20.5MB MP4，进度 0→100%，中文文件名正确下发 |
+| B 站 1080P 下载 + 合并 | ✅ 带 Cookie 时 32.2MB，未登录时 20.5MB |
+| **B 站字幕与摘要（带 Cookie）** | ✅ 12 种字幕语言，520 字正文，本地摘要，SRT 175 行 |
 | **抖音免 Cookie 解析** | ✅ 8.1 秒，标题/作者/封面/1080P·720P·540P 三档 |
 | **抖音免 Cookie 下载** | ✅ 720P 3.9MB / 0.4 秒；1080P 6.0MB 也实测通过 |
 | 免费额度 / 4K 拦截 | ✅ 402 并弹出升级弹窗 |
@@ -291,7 +292,6 @@ python scripts/smoke_douyin.py   # 抖音免 Cookie 全链路（需要本机有 
 | 手机 390px 布局 | ✅ 单列、底部吸附 CTA、无横向滚动 |
 | YouTube | ❌ 当前网络到 YouTube API 被重置（`WinError 10054`），代码路径正常，换网络/代理可解 |
 | Vimeo | ⚠️ 平台要求登录 Cookie（错误信息已翻译成中文建议） |
-| 字幕摘要 | ⚠️ 测试视频无字幕轨；算法本身用离线用例覆盖 |
 
 > 失败也都如实呈现 —— 这个项目想演示的是"怎么把东西做对"，不是"假装一切都能下载"。
 

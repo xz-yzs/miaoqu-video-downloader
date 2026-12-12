@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import config, douyin
-from .utils import Cancelled, fmt_duration, fmt_size, safe_filename  # noqa: F401 - 对外保持旧名字
+from .utils import Cancelled, fmt_duration, fmt_size, lang_rank, safe_filename  # noqa: F401 - 对外保持旧名字
 
 log = logging.getLogger("miaoqu.ytdlp")
 
@@ -35,6 +35,22 @@ except Exception:  # noqa: BLE001 - 未安装时给出可读提示而不是崩�
         pass
 
 
+class _QuietLogger:
+    """把 yt-dlp 的 stdout 噪音吞掉，错误仍然通过异常抛出。"""
+
+    def debug(self, msg):
+        pass
+
+    def info(self, msg):
+        pass
+
+    def warning(self, msg):
+        pass
+
+    def error(self, msg):
+        pass
+
+
 # --------------------------------------------------------------------------
 # 基础参数
 # --------------------------------------------------------------------------
@@ -46,6 +62,7 @@ def _base_opts() -> dict[str, Any]:
     opts: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
+        "logger": _QuietLogger(),
         "noprogress": True,
         "noplaylist": True,
         "socket_timeout": 20,
@@ -70,10 +87,14 @@ def _base_opts() -> dict[str, Any]:
 # 解析
 # --------------------------------------------------------------------------
 def raw_info(url: str) -> dict[str, Any]:
-    """原始 info dict（字幕 URL、http_headers 等都在里面）。"""
+    """原始 info dict（字幕 URL、http_headers 等都在里面）。
+
+    yt-dlp 默认不取字幕信息。用 writesubtitles 而不是 listsubtitles 打开，
+    原因是不下载时前者不会往 stdout 打一张字幕清单。
+    """
     if not available():
         raise RuntimeError("yt-dlp 未安装，请先运行 python -m pip install -r requirements.txt")
-    opts = _base_opts() | {"skip_download": True}
+    opts = _base_opts() | {"skip_download": True, "writesubtitles": True}
     with yt_dlp.YoutubeDL(opts) as ydl:
         return ydl.extract_info(url, download=False) or {}
 
@@ -204,7 +225,9 @@ def _collect_subtitles(info: dict[str, Any]) -> list[dict[str, Any]]:
     for source, auto in ((info.get("subtitles") or {}, False),
                          (info.get("automatic_captions") or {}, True)):
         for lang, tracks in source.items():
-            if not tracks:
+            if not tracks or lang == "danmaku":
+                continue
+            if (tracks[0].get("ext") or "").lower() == "xml":
                 continue
             if lang in seen and not auto:
                 seen[lang] = {"lang": lang, "name": _sub_name(tracks, lang),
@@ -215,7 +238,7 @@ def _collect_subtitles(info: dict[str, Any]) -> list[dict[str, Any]]:
                               "auto": auto, "url": tracks[0].get("url"),
                               "ext": tracks[0].get("ext")}
     items = list(seen.values())
-    items.sort(key=lambda x: (x["auto"], x["lang"]))
+    items.sort(key=lambda x: (x["auto"], lang_rank(x["lang"]), x["lang"]))
     return items[:20]
 
 

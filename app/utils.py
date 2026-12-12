@@ -40,3 +40,13 @@ def safe_filename(name: str, max_length: int = 90) -> str:
     if len(name) > max_length:
         name = name[:max_length].rstrip(" .")
     return name or "video"
+
+
+def lang_rank(lang: str) -> int:
+    """字幕语言排序：中文在前，其次英文，其余按字母序。"""
+    code = (lang or "").lower()
+    if code.startswith("zh"):
+        return 0
+    if code.startswith("en"):
+        return 1
+    return 2

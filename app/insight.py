@@ -15,6 +15,7 @@ from collections import Counter
 from typing import Any
 
 from . import config, settings, ytdlp
+from .utils import lang_rank
 
 log = logging.getLogger("miaoqu.insight")
 
@@ -45,8 +46,9 @@ def llm_enabled() -> bool:
 # --------------------------------------------------------------------------
 def get_transcript(url: str, lang: str | None = None) -> dict[str, Any]:
     info = ytdlp.raw_info(url)
-    subs: dict = info.get("subtitles") or {}
-    autos: dict = info.get("automatic_captions") or {}
+    # yt-dlp 会把弹幕（danmaku/xml）也放进 subtitles，这里只保留真正的文字字幕
+    subs = _text_pool(info.get("subtitles") or {})
+    autos = _text_pool(info.get("automatic_captions") or {})
     manual = bool(subs)
     pool = subs or autos
     title = info.get("title") or ""
@@ -65,9 +67,13 @@ def get_transcript(url: str, lang: str | None = None) -> dict[str, Any]:
 
     chosen = _pick_lang(pool, lang)
     track = pool[chosen][0]
-    headers = {"User-Agent": _UA}
-    headers.update(track.get("http_headers") or {})
-    raw = _http_get(track["url"], headers)
+    # B 站会把字幕内容内联在 data 里，普通站点给的是 url
+    if track.get("data"):
+        raw = track["data"]
+    else:
+        headers = {"User-Agent": _UA}
+        headers.update(track.get("http_headers") or {})
+        raw = _http_get(track["url"], headers)
     cues = _parse_cues(raw)
     text = _cues_to_text(cues) if cues else _vtt_to_text(raw)
     srt = _cues_to_srt(cues) if cues else ""
@@ -84,6 +90,22 @@ def get_transcript(url: str, lang: str | None = None) -> dict[str, Any]:
     }
 
 
+def _text_pool(pool: dict) -> dict:
+    """只保留能转成文字的字幕轨：排除弹幕 XML 和不认识的扩展名。"""
+    keep_ext = {"srt", "vtt", "json3", "ass", "ssa", "txt"}
+    out: dict = {}
+    for lang, tracks in (pool or {}).items():
+        if lang == "danmaku":
+            continue
+        usable = [
+            t for t in (tracks or [])
+            if t.get("data") or (t.get("ext") or "").lower() in keep_ext
+        ]
+        if usable:
+            out[lang] = usable
+    return out
+
+
 def _lang_list(subs: dict, autos: dict) -> list[dict[str, Any]]:
     seen: dict[str, dict[str, Any]] = {}
     for pool, auto in ((subs, False), (autos, True)):
@@ -94,7 +116,7 @@ def _lang_list(subs: dict, autos: dict) -> list[dict[str, Any]]:
             if tracks and isinstance(tracks[0], dict):
                 name = tracks[0].get("name") or ""
             seen[code] = {"lang": code, "name": name or code, "auto": auto}
-    return list(seen.values())
+    return sorted(seen.values(), key=lambda item: (item["auto"], lang_rank(item["lang"]), item["lang"]))
 
 
 _CUE_TIME = re.compile(
@@ -361,9 +383,19 @@ def _extractive_summary(text: str, limit: int = 5) -> list[str]:
             continue
         score = sum(freq[w] for w in words if w in freq) / (len(words) ** 0.5)
         scored.append((score, idx, sent))
-    top = sorted(scored, reverse=True)[:limit]
-    top_by_order = sorted(top, key=lambda x: x[1])
-    return [s for _, _, s in top_by_order]
+    # 歌词、口播里常有重复句，先按规范化文本去重，再取前 N 条
+    picked: list[tuple[float, int, str]] = []
+    seen: set[str] = set()
+    for score, idx, sent in sorted(scored, reverse=True):
+        key = re.sub(r"[\s，。,.!！?？]+", "", sent)
+        if key in seen:
+            continue
+        seen.add(key)
+        picked.append((score, idx, sent))
+        if len(picked) >= limit:
+            break
+    picked.sort(key=lambda x: x[1])
+    return [s for _, _, s in picked]
 
 
 # --------------------------------------------------------------------------
